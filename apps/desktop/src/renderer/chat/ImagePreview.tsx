@@ -7,7 +7,7 @@ export function ImagePreview({ src, compact = false }: { src: string; compact?: 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Preview image" className="block overflow-hidden rounded-xl border border-line outline-none focus-visible:ring-2 focus-visible:ring-brand">
+      <button type="button" onClick={() => setOpen(true)} aria-label="Preview image" className="block cursor-zoom-in overflow-hidden rounded-xl border border-line outline-none focus-visible:ring-2 focus-visible:ring-brand">
         <img src={src} alt="Attached image" className={cn("block object-cover", compact ? "size-16" : "max-h-44 max-w-64")} />
       </button>
       {open && (
