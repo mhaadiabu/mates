@@ -1,8 +1,7 @@
-import { useEffect, useImperativeHandle, type Ref } from "react";
+import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
-import { Button } from "../components/ui/Button.tsx";
 
 export type ComposerEditorHandle = {
   focus: () => void;
@@ -25,6 +24,9 @@ type Props = {
 
 /** Rich editing stays local; persisted drafts and outgoing messages remain Markdown. */
 export function ComposerEditor({ ref, draft, placeholder, onDraft, onBeforeCaret, onKeyDown, onPasteFiles, canAttach, menuOpen, disabled }: Props) {
+  // TipTap doesn't re-render on every transaction, so `editor.isEmpty` can lag a render behind.
+  // T3 Code keeps its own empty flag; we do the same so the placeholder can't sit over text.
+  const [empty, setEmpty] = useState(draft.length === 0);
   const editor = useEditor({
     extensions: [StarterKit.configure({ underline: false, link: { openOnClick: false } }), Markdown],
     editable: !disabled,
@@ -57,7 +59,11 @@ export function ComposerEditor({ ref, draft, placeholder, onDraft, onBeforeCaret
         return true;
       },
     },
-    onUpdate: ({ editor }) => onDraft(editor.isEmpty ? "" : editor.getMarkdown()),
+    onUpdate: ({ editor }) => {
+      const markdown = editor.isEmpty ? "" : editor.getMarkdown();
+      setEmpty(markdown.length === 0);
+      onDraft(markdown);
+    },
     onSelectionUpdate: ({ editor }) => {
       const { $from } = editor.state.selection;
       onBeforeCaret($from.parent.textBetween(0, $from.parentOffset, "\n", "\ufffc"));
@@ -72,6 +78,7 @@ export function ComposerEditor({ ref, draft, placeholder, onDraft, onBeforeCaret
     if (editor && (editor.isEmpty ? "" : editor.getMarkdown()) !== draft) {
       editor.commands.setContent(draft, { contentType: "markdown", emitUpdate: false });
     }
+    setEmpty(draft.length === 0);
   }, [editor, draft]);
 
   useEffect(() => {
@@ -102,25 +109,10 @@ export function ComposerEditor({ ref, draft, placeholder, onDraft, onBeforeCaret
     },
   }), [editor, onBeforeCaret]);
 
-  const formats = editor ? [
-    { label: "Bold", text: <strong>B</strong>, active: editor.isActive("bold"), run: () => editor.chain().focus().toggleBold().run() },
-    { label: "Italic", text: <em>I</em>, active: editor.isActive("italic"), run: () => editor.chain().focus().toggleItalic().run() },
-    { label: "Inline code", text: "</>", active: editor.isActive("code"), run: () => editor.chain().focus().toggleCode().run() },
-    { label: "Bullet list", text: "•", active: editor.isActive("bulletList"), run: () => editor.chain().focus().toggleBulletList().run() },
-    { label: "Numbered list", text: "1.", active: editor.isActive("orderedList"), run: () => editor.chain().focus().toggleOrderedList().run() },
-    { label: "Quote", text: "❝", active: editor.isActive("blockquote"), run: () => editor.chain().focus().toggleBlockquote().run() },
-    { label: "Code block", text: "```", active: editor.isActive("codeBlock"), run: () => editor.chain().focus().toggleCodeBlock().run() },
-  ] : [];
-
   return (
-    <div>
-      <div className="relative">
-        {editor?.isEmpty && <span aria-hidden="true" className="pointer-events-none absolute top-3 left-4 text-ink-soft/70">{placeholder}</span>}
-        <EditorContent editor={editor} />
-      </div>
-      <div role="group" aria-label="Text formatting" className="flex gap-0.5 px-2 pt-1">
-        {formats.map((format) => <Button key={format.label} size="icon-xs" disabled={disabled} variant={format.active ? "secondary" : "ghost-muted"} aria-label={format.label} aria-pressed={format.active} title={format.label} onMouseDown={(event) => event.preventDefault()} onClick={format.run}>{format.text}</Button>)}
-      </div>
+    <div className="relative">
+      {empty && <span aria-hidden="true" className="pointer-events-none absolute top-3 left-4 text-ink-soft/70">{placeholder}</span>}
+      <EditorContent editor={editor} />
     </div>
   );
 }
